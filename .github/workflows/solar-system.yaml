@@ -16,24 +16,44 @@ jobs:
     steps:
       - name: checkout code
         uses: actions/checkout@v7.0.1
+
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.nodejs_version }}
+
       - name: install npm
         run: npm install
+
       - name: run unit tests
         run: npm test
+
       - name: upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: my-artifact
           path: test-results.xml
+
   code-coverage:
     needs: unit-testing
     name: code coverage
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        nodejs_version: [18, 20, 24]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
+      - name: checkout code
+        uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: install npm
+        run: npm install
+
+      - name: run code coverage
+        continue-on-error: true
+        run: npm run coverage
+
+      - name: upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage
