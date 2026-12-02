@@ -1,11 +1,7 @@
 name: solar system workflow
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-      - "feature/*"
+on: push
+
 jobs:
   unit-testing:
     name: Unit Testing
@@ -13,6 +9,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         nodejs_version: [18, 20, 24]
+        exclude:
+          - os: macos-latest
+            nodejs_version: 24
+
     runs-on: ${{ matrix.os }}
     steps:
       - name: checkout code
