@@ -1,6 +1,8 @@
 name: solar system workflow
 
-on: push
+on:
+  push:
+  workflow_dispatch:
 
 jobs:
   unit-testing:
