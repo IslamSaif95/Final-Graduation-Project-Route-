@@ -19,12 +19,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.nodejs_version }}
-      - name: install npm dependencies
+      - name: install npm
         run: npm install
       - name: run unit tests
         run: npm test
       - name: upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: unit-test-results
+          name: my-artifact
           path: test-results.xml
+  code-coverage:
+    needs: unit-testing
+    name: code coverage
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        nodejs_version: [18, 20, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
