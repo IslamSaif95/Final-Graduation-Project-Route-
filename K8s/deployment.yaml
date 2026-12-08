@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: micoservice
-          image: islamsaif95/solar-system-route-project:f62c7335bee6297bef445614906f6cccd1105ed7
+          image: IMAGE_PLACEHOLDER
           ports:
             - containerPort: 3000
           resources:
