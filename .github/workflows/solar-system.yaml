@@ -147,6 +147,8 @@ jobs:
           aws eks update-kubeconfig --name ${{ secrets.CLUSTER_NAME }} --region us-east-1
       
       - name: deploy k8s manifests
+        env:
+          IMAGE: islamsaif95/solar-system-route-project:${{ github.sha }}
         run: | 
           sed -i "s|IMAGE_PLACEHOLDER|${IMAGE}|" deployment.yaml
           grep "image:" deployment.yaml
