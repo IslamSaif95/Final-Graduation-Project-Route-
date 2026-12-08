@@ -148,9 +148,9 @@ jobs:
       
       - name: deploy k8s manifests
         run: | 
-          kubectl apply -f K8s/deployment.yaml
+          kubectl apply -f deployment.yaml
           sleep 10
-          kubectl apply -f K8s/service.yaml
+          kubectl apply -f service.yaml
         working-directory: ./K8s
       
       - name: describe service
