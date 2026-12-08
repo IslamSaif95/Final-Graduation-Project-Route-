@@ -1,0 +1,166 @@
+name: solar system workflow
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  MONGO_URI: ${{ vars.MONGO_URI }}
+  MONGO_USERNAME: ${{ secrets.MONGO_USERNAME }}
+  MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
+
+jobs:
+  unit-testing:
+    name: Unit Testing
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        nodejs_version: [18, 20, 24]
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.nodejs_version }}
+
+      - name: install npm
+        run: npm install
+
+      - name: run unit tests
+        continue-on-error: true
+        run: npm test
+
+      - name: upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results.xml
+
+  code-coverage:
+    needs: unit-testing
+    name: code coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: install npm
+        run: npm install
+
+      - name: run code coverage
+        continue-on-error: true
+        run: npm run coverage
+
+      - name: upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage
+  docker:
+    name: containerization
+    needs: code-coverage
+    runs-on: ubuntu-latest
+    environment: Docker
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ vars.DOCKERHUB_USERNAME }}/solar-system-route-project:${{ github.sha }}
+
+      - name: test docker image
+        run: |
+          docker images
+          docker run --name solar-system -d \
+            -p 3000:3000 \
+            -e MONGO_URI="${{ env.MONGO_URI }}" \
+            -e MONGO_USERNAME="${{ env.MONGO_USERNAME }}" \
+            -e MONGO_PASSWORD="${{ env.MONGO_PASSWORD }}" \
+            ${{ vars.DOCKERHUB_USERNAME }}/solar-system-route-project:${{ github.sha }}
+          export IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' solar-system)
+          echo $IP
+  terraform:
+    name: terraform
+    needs: docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.14.6
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-access-key-id: ${{ vars.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Terraform Init
+        run: terraform init
+        working-directory: ./Terraform
+
+      - name: Terraform Plan
+        run: terraform plan
+        working-directory: ./Terraform
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve
+        working-directory: ./Terraform
+  deploy:
+    name: k8s deployment
+    needs: terraform
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-access-key-id: ${{ vars.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      
+      - name: update kubeconfig
+        run: |
+          aws eks update-kubeconfig --name ${{ secrets.CLUSTER_NAME }} --region us-east-1
+      
+      - name: deploy k8s manifests
+        run: | 
+          kubectl apply -f K8s/deployment.yaml
+          sleep 10
+          kubectl apply -f K8s/service.yaml
+        working-directory: ./K8s
+      
+      - name: describe service
+        run: kubectl describe service microservice-service
+
+      - name: get load balancer link
+        run: |
+          for i in {1..20}; do
+            URL=$(kubectl get svc microservice-service -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+            [ -n "$URL" ] && break
+            sleep 15
+          done
+          echo "App URL: http://$URL"
