@@ -149,9 +149,11 @@ jobs:
       - name: deploy k8s manifests
         run: | 
           sed -i "s|IMAGE_PLACEHOLDER|${IMAGE}|" deployment.yaml
+          grep "image:" deployment.yaml
           kubectl apply -f deployment.yaml
           sleep 10
           kubectl apply -f service.yaml
+          kubectl rollout status deployment/micoservice --timeout=180s
         working-directory: ./K8s
       
       - name: describe service
