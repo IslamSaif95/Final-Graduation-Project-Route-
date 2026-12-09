@@ -145,7 +145,15 @@ jobs:
       - name: update kubeconfig
         run: |
           aws eks update-kubeconfig --name ${{ secrets.CLUSTER_NAME }} --region us-east-1
-      
+          
+      - name: create mongo credentials secret
+        run: |
+          kubectl create secret generic mongo-credentials \
+            --from-literal=MONGO_URI="$MONGO_URI" \
+            --from-literal=MONGO_USERNAME="$MONGO_USERNAME" \
+            --from-literal=MONGO_PASSWORD="$MONGO_PASSWORD" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
       - name: deploy k8s manifests
         env:
           IMAGE: islamsaif95/solar-system-route-project:${{ github.sha }}

@@ -8,10 +8,6 @@ COPY . .
 
 RUN npm install
 
-ENV MONGO_URI='mongodb+srv://supercluster.d83jj.mongodb.net/superData'
-ENV MONGO_USERNAME=REMOVED
-ENV MONGO_PASSWORD=REMOVED
-
 EXPOSE 3000
 
 CMD ["npm", "start"]
